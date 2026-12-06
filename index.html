@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TapBook — የገቢና ወጪ መቆጣጠሪያ ለንግድ፣ ለታክሲ እና ለግል</title>
+  <meta
+    name="description"
+    content="TapBook ለሱቆች፣ ለግሮሰሪዎች፣ ለታክሲ እና ትራንስፖርት እንዲሁም ለግል የገቢና ወጪ ቁጥጥር የሚረዳ ቀላል እና አስተማማኝ የሂሳብ መዝገብ አፕሊኬሽን ነው።"
+  />
+  <meta name="theme-color" content="#0f4c81" />
+  <meta name="color-scheme" content="light" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="TapBook" />
+  <link rel="canonical" href="https://tapbook.et/" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="am_ET" />
+  <meta property="og:site_name" content="TapBook" />
+  <meta property="og:url" content="https://tapbook.et/" />
+  <meta property="og:title" content="TapBook — የገቢና ወጪ መቆጣጠሪያ" />
+  <meta
+    property="og:description"
+    content="ለሱቆች፣ ለታክሲ እና ለግል — Cash In / Cash Out መዝገብ በስልክዎ።"
+  />
+  <meta property="og:image" content="https://tapbook.et/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="TapBook" />
+  <meta
+    name="twitter:description"
+    content="Income & expense ledger for shops, taxis, and personal use."
+  />
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --primary: #0f4c81;
+      --primary-dark: #093358;
+      --accent: #16a34a;
+      --text: #1e293b;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --warn-bg: #fff7ed;
+      --warn-border: #fdba74;
+      --warn-text: #9a3412;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 24px 18px 56px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 36px 24px;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(15, 76, 129, 0.18);
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.45rem, 4.5vw, 2rem);
+      margin-bottom: 12px;
+      line-height: 1.25;
+    }
+
+    .hero p {
+      font-size: 1.05rem;
+      max-width: 680px;
+      margin: 0 auto 24px;
+      color: #e2e8f0;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      font-weight: 700;
+      padding: 13px 22px;
+      border-radius: 10px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      opacity: 0.96;
+    }
+
+    .btn:focus-visible {
+      outline: 3px solid #93c5fd;
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--primary-dark);
+    }
+
+    .btn[aria-disabled="true"] {
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .meta-line {
+      margin-top: 14px;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      min-height: 1.4em;
+    }
+
+    .ios-note {
+      display: none;
+      margin-top: 18px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      border-radius: 12px;
+      padding: 14px 16px;
+      text-align: left;
+      font-size: 0.95rem;
+    }
+
+    .ios-note.show {
+      display: block;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+
+    .card h2,
+    .card h3 {
+      color: var(--primary-dark);
+      margin-bottom: 10px;
+      font-size: 1.15rem;
+    }
+
+    .card p,
+    .card li {
+      color: var(--muted);
+      font-size: 0.97rem;
+    }
+
+    ul,
+    ol {
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 7px;
+    }
+
+    .section {
+      margin-top: 20px;
+    }
+
+    footer {
+      margin-top: 32px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 480px) {
+      .hero {
+        padding: 28px 18px;
+        border-radius: 14px;
+      }
+
+      .btn {
+        width: 100%;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div class="badge">30 ቀን ነፃ የሙከራ ጊዜ (Free Trial) • Android</div>
+      <h1>TapBook — የገቢና ወጪ መዝገብ ያለ ወረቀት ችግር</h1>
+      <p>
+        ለሱቆች፣ ለግሮሰሪዎች፣ ለካፌና ቡቲኮች፣ ለታክሲና ትራንስፖርት እንዲሁም የዕለት ገቢና ወጪያቸውን በጥራት መከታተል ለሚፈልጉ
+        የግል ተጠቃሚዎች የተዘጋጀ አፕሊኬሽን።
+      </p>
+      <div class="btn-group">
+        <a
+          id="download-btn"
+          class="btn btn-primary"
+          href="https://github.com/fancy2810/tapbook/releases/download/v1.0.1/TapBook.apk"
+          download="TapBook.apk"
+          rel="noopener"
+        >
+          APK አውርድ (Android)
+        </a>
+        <a class="btn btn-secondary" href="#install-guide">
+          የመጫኛ መመሪያ
+        </a>
+      </div>
+      <p id="release-meta" class="meta-line" aria-live="polite"></p>
+      <div id="ios-note" class="ios-note" role="status">
+        TapBook የAndroid መተግበሪያ ነው። በiPhone/iPad ላይ APK መጫን አይቻልም — ይህ ገጽ መረጃ ለማግኘት ብቻ ነው።
+        በAndroid ስልክ ያውርዱ።
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <h2>ለንግድ እና ለትራንስፖርት</h2>
+        <p>
+          Cash In እና Cash Out በትክክል ይመዘገባሉ፤ የቀን፣ የሳምንት እና የወር ድምሮች በግልጽ ይታያሉ፤ Owner እና Staff
+          በኮድ (`join_code`) ተገናኝተው እንቅስቃሴን በአንድ ላይ ይከታተላሉ።
+        </p>
+      </article>
+
+      <article class="card">
+        <h2>ለግል አጠቃቀም (Personal)</h2>
+        <p>
+          በቀን ውስጥ ምን ያክል ገንዘብ እንደገባ እና እንደወጣ በቀላሉ ለመቆጣጠር፣ ማስታወሻ (`Note`) ለመጻፍ እና
+          የወረቀት መዝገብን ለማስቀረት ይረዳል።
+        </p>
+      </article>
+
+      <article class="card">
+        <h2>ግልጽነት እና ቁጥጥር</h2>
+        <p>
+          የተመረጡ (`ticked`) አካውንቶችን ብቻ ይከታተላል፤ የግል መልዕክቶችን አያነብም ወይም አይመዘግብም፤ የተሳሳተ
+          መዝገብን የመሰረዝ መብት ለOwner ብቻ ነው።
+        </p>
+      </article>
+    </section>
+
+    <section id="install-guide" class="card section">
+      <h2>እንዴት መጫን እና መጠቀም ይቻላል?</h2>
+      <ol>
+        <li><strong>APK ያውርዱ፦</strong> ከላይ ያለውን <em>"APK አውርድ"</em> ቁልፍ ተጭነው የTapBook ፋይልን በስልክዎ ያውርዱ።</li>
+        <li><strong>መጫንን ይፍቀዱ፦</strong> ስልክዎ ከብራውዘር ወይም ከፋይል መጫንን የሚጠይቅ ከሆነ <em>Allow / ፍቀድ</em> ብለው <em>Install</em> ይበሉ።</li>
+        <li><strong>አካውንት እና ፈቃድ ያስተካክሉ፦</strong> አፑን ከፍተው የሚከታተሉትን አካውንት ይምረጡ፣ አስፈላጊ ፈቃዶችን ይስጡ፣ Staff ከሆኑ Owner የሰጠዎትን ኮድ ያስገቡ።</li>
+      </ol>
+    </section>
+
+    <section class="card section">
+      <h2>የግላዊነት እና የአጠቃቀም ማሳሰቢያ</h2>
+      <ul>
+        <li>TapBook የሚሰራው ተጠቃሚው በግልጽ ለመረጣቸው አካውንቶች እና ንግድ/የግል ሂሳብ ቁጥጥር ብቻ ነው።</li>
+        <li>የግል ንግግሮች ወይም ሌሎች የግል መልዕክቶች አይቀዱም።</li>
+        <li>በመጀመሪያ የ30 ቀን የሙከራ ጊዜ (Free Trial) ተጠቅመው አገልግሎቱን ይለማመዱ።</li>
+      </ul>
+    </section>
+
+    <footer>
+      TapBook • የገቢና ወጪ ቁጥጥር ስርዓት •
+      <a href="https://tapbook.et/" style="color: inherit;">tapbook.et</a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var REPO = "fancy2810/tapbook-landing";
+      var FALLBACK_APK =
+        "https://github.com/fancy2810/tapbook/releases/download/v1.0.1/TapBook.apk";
+      var STABLE_LATEST =
+        "https://github.com/fancy2810/tapbook/releases/download/v1.0.1/TapBook.apk";
+      var btn = document.getElementById("download-btn");
+      var meta = document.getElementById("release-meta");
+      var iosNote = document.getElementById("ios-note");
+
+      function isIos() {
+        var ua = navigator.userAgent || "";
+        return /iPad|iPhone|iPod/.test(ua) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      }
+
+      function setHref(url, label) {
+        if (!btn || !url) return;
+        btn.href = url;
+        btn.setAttribute("download", "TapBook.apk");
+        if (meta && label) meta.textContent = label;
+      }
+
+      if (isIos()) {
+        iosNote.classList.add("show");
+        btn.setAttribute("aria-disabled", "true");
+        btn.removeAttribute("download");
+        btn.addEventListener("click", function (e) {
+          e.preventDefault();
+          iosNote.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+        meta.textContent = "Android ብቻ — በiOS ላይ መጫን አይደገፍም።";
+      }
+
+      // Prefer site-hosted manifest (same source the Android app can poll).
+      fetch("/version.json", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+        .then(function (v) {
+          var url = v.apkUrl || v.downloadUrl || v.url;
+          if (url && /^https?:\/\//i.test(url)) {
+            var name = v.versionName ? ("v" + v.versionName) : "latest";
+            setHref(url, "Latest release: " + name);
+            return;
+          }
+          return Promise.reject();
+        })
+        .catch(function () {
+          return fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {
+            headers: { Accept: "application/vnd.github+json" }
+          })
+            .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+            .then(function (release) {
+              var assets = release.assets || [];
+              var apk = null;
+              for (var i = 0; i < assets.length; i++) {
+                var n = (assets[i].name || "").toLowerCase();
+                if (n === "tapbook.apk") { apk = assets[i]; break; }
+              }
+              if (!apk) {
+                for (var j = 0; j < assets.length; j++) {
+                  if (/\.apk$/i.test(assets[j].name || "")) { apk = assets[j]; break; }
+                }
+              }
+              if (apk && apk.browser_download_url) {
+                setHref(
+                  apk.browser_download_url,
+                  "Latest: " + (release.tag_name || apk.name)
+                );
+              } else {
+                setHref(STABLE_LATEST, "Latest release");
+              }
+            })
+            .catch(function () {
+              setHref(FALLBACK_APK, "Release download");
+            });
+        });
+    })();
+  </script>
+</body>
+</html>
