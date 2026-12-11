@@ -10,18 +10,28 @@
     },
     {
       "source": "/download",
-      "destination": "https://github.com/fancy2810/tapbook/releases/download/v1.1%2C0/tapbook.apk",
+      "destination": "/",
       "permanent": false
     },
     {
       "source": "/apk",
-      "destination": "https://github.com/fancy2810/tapbook/releases/download/v1.1%2C0/tapbook.apk",
+      "destination": "/",
       "permanent": false
     },
     {
       "source": "/latest",
-      "destination": "https://github.com/fancy2810/tapbook-landing/releases/latest",
+      "destination": "/",
       "permanent": false
+    },
+    {
+      "source": "/account-deletion",
+      "destination": "/delete-account",
+      "permanent": true
+    },
+    {
+      "source": "/data-deletion",
+      "destination": "/delete-account",
+      "permanent": true
     }
   ],
   "headers": [

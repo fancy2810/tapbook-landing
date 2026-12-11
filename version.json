@@ -1,7 +1,7 @@
 {
   "versionCode": 1,
-  "versionName": "1.0.1",
-  "apkUrl": "https://github.com/fancy2810/tapbook/releases/download/v1.1%2C0/tapbook.apk",
-  "downloadUrl": "https://tapbook.et/download",
-  "message": "TapBook 1.0.1 — download the latest signed release (TapBook.apk)."
+  "versionName": "1.1.0",
+  "downloadUrl": "https://tapbook.et/",
+  "playStoreUrl": "",
+  "message": "TapBook is coming soon on Google Play. Direct APK downloads have been discontinued."
 }

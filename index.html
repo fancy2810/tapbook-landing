@@ -6,7 +6,7 @@
   <title>TapBook — የገቢና ወጪ መቆጣጠሪያ ለንግድ፣ ለታክሲ እና ለግል</title>
   <meta
     name="description"
-    content="TapBook ለሱቆች፣ ለግሮሰሪዎች፣ ለታክሲ እና ትራንስፖርት እንዲሁም ለግል የገቢና ወጪ ቁጥጥር የሚረዳ ቀላል እና አስተማማኝ የሂሳብ መዝገብ አፕሊኬሽን ነው።"
+    content="TapBook ለሱቆች፣ ለግሮሰሪዎች፣ ለታክሲ እና ትራንስፖርት እንዲሁም ለግል የገቢና ወጪ ቁጥጥር የሚረዳ ቀላል እና አስተማማኝ የሂሳብ መዝገብ አፕሊኬሽን ነው። Coming soon on Google Play."
   />
   <meta name="theme-color" content="#0f4c81" />
   <meta name="color-scheme" content="light" />
@@ -117,6 +117,9 @@
       transition: transform 0.15s ease, opacity 0.15s ease;
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
+      border: none;
+      cursor: pointer;
+      font: inherit;
     }
 
     .btn:hover {
@@ -139,9 +142,26 @@
       color: var(--primary-dark);
     }
 
+    .btn-play {
+      background: #01875f;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-play svg {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
     .btn[aria-disabled="true"] {
-      opacity: 0.55;
+      opacity: 0.72;
       pointer-events: none;
+      cursor: not-allowed;
+      transform: none;
     }
 
     .meta-line {
@@ -215,6 +235,38 @@
       font-size: 0.9rem;
     }
 
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .footer-links a {
+      color: var(--primary-dark);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .footer-links a:hover {
+      text-decoration: underline;
+    }
+
+    .footer-contact {
+      margin-top: 8px;
+      font-size: 0.88rem;
+    }
+
+    .footer-contact a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .footer-contact a:hover {
+      text-decoration: underline;
+    }
+
     @media (max-width: 480px) {
       .hero {
         padding: 28px 18px;
@@ -231,30 +283,34 @@
 <body>
   <div class="container">
     <header class="hero">
-      <div class="badge">30 ቀን ነፃ የሙከራ ጊዜ (Free Trial) • Android</div>
+      <div class="badge">Coming Soon on Google Play • Android</div>
       <h1>TapBook — የገቢና ወጪ መዝገብ ያለ ወረቀት ችግር</h1>
       <p>
         ለሱቆች፣ ለግሮሰሪዎች፣ ለካፌና ቡቲኮች፣ ለታክሲና ትራንስፖርት እንዲሁም የዕለት ገቢና ወጪያቸውን በጥራት መከታተል ለሚፈልጉ
         የግል ተጠቃሚዎች የተዘጋጀ አፕሊኬሽን።
       </p>
       <div class="btn-group">
+        <!-- Replace PLAY_STORE_URL with the final Google Play listing URL when live -->
         <a
-          id="download-btn"
-          class="btn btn-primary"
-          href="https://github.com/fancy2810/tapbook/releases/download/v1.1%2C0/tapbook.apk"
-          download="TapBook.apk"
-          rel="noopener"
+          id="play-btn"
+          class="btn btn-play"
+          href="#"
+          aria-disabled="true"
+          title="Google Play listing coming soon"
         >
-          APK አውርድ (Android)
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M3.6 2.7c-.4.2-.6.6-.6 1.1v16.4c0 .5.2.9.6 1.1l.1.1 9.1-9.1v-.4L3.7 2.6l-.1.1zm12.1 7L12.4 12l3.3 2.3 3.9-2.2c.9-.5.9-1.4 0-1.9l-3.9-2.5zM4.1 21.5l8.8-8.8 2.5 1.8-9.9 5.7c-.5.3-1.1.2-1.4-.2v-.1l-.1-.4zm0-19l1.4-.2 9.9 5.7-2.5 1.8L4.1 2.5z"/>
+          </svg>
+          Coming Soon on Google Play
         </a>
         <a class="btn btn-secondary" href="#install-guide">
           የመጫኛ መመሪያ
         </a>
       </div>
-      <p id="release-meta" class="meta-line" aria-live="polite"></p>
+      <p id="release-meta" class="meta-line" aria-live="polite">Google Play Store — soon</p>
       <div id="ios-note" class="ios-note" role="status">
-        TapBook የAndroid መተግበሪያ ነው። በiPhone/iPad ላይ APK መጫን አይቻልም — ይህ ገጽ መረጃ ለማግኘት ብቻ ነው።
-        በAndroid ስልክ ያውርዱ።
+        TapBook የAndroid መተግበሪያ ነው። በiPhone/iPad ላይ መጫን አይቻልም — ይህ ገጽ መረጃ ለማግኘት ብቻ ነው።
+        በAndroid ስልክ ከGoogle Play ያግኙ።
       </div>
     </header>
 
@@ -287,9 +343,9 @@
     <section id="install-guide" class="card section">
       <h2>እንዴት መጫን እና መጠቀም ይቻላል?</h2>
       <ol>
-        <li><strong>APK ያውርዱ፦</strong> ከላይ ያለውን <em>"APK አውርድ"</em> ቁልፍ ተጭነው የTapBook ፋይልን በስልክዎ ያውርዱ።</li>
-        <li><strong>መጫንን ይፍቀዱ፦</strong> ስልክዎ ከብራውዘር ወይም ከፋይል መጫንን የሚጠይቅ ከሆነ <em>Allow / ፍቀድ</em> ብለው <em>Install</em> ይበሉ።</li>
+        <li><strong>Google Play፦</strong> TapBook በቅርቡ በGoogle Play Store ላይ ይገኛል። ከላይ ያለው <em>"Coming Soon on Google Play"</em> ቁልፍ ሲነቃ ከStore ያውርዱ።</li>
         <li><strong>አካውንት እና ፈቃድ ያስተካክሉ፦</strong> አፑን ከፍተው የሚከታተሉትን አካውንት ይምረጡ፣ አስፈላጊ ፈቃዶችን ይስጡ፣ Staff ከሆኑ Owner የሰጠዎትን ኮድ ያስገቡ።</li>
+        <li><strong>ድጋፍ፦</strong> ጥያቄ ካለዎት <a href="mailto:tayesisay8@gmail.com">tayesisay8@gmail.com</a> ወይም Telegram <a href="https://t.me/sisaytaye">@sisaytaye</a> ያግኙን።</li>
       </ol>
     </section>
 
@@ -299,23 +355,32 @@
         <li>TapBook የሚሰራው ተጠቃሚው በግልጽ ለመረጣቸው አካውንቶች እና ንግድ/የግል ሂሳብ ቁጥጥር ብቻ ነው።</li>
         <li>የግል ንግግሮች ወይም ሌሎች የግል መልዕክቶች አይቀዱም።</li>
         <li>በመጀመሪያ የ30 ቀን የሙከራ ጊዜ (Free Trial) ተጠቅመው አገልግሎቱን ይለማመዱ።</li>
+        <li>ሙሉ ዝርዝር፦ <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/delete-account">Account &amp; Data Deletion</a></li>
       </ul>
     </section>
 
     <footer>
-      TapBook • የገቢና ወጪ ቁጥጥር ስርዓት •
-      <a href="https://tapbook.et/" style="color: inherit;">tapbook.et</a>
+      <nav class="footer-links" aria-label="Legal">
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+        <a href="/delete-account">Account &amp; Data Deletion</a>
+      </nav>
+      <div>
+        TapBook • የገቢና ወጪ ቁጥጥር ስርዓት •
+        <a href="https://tapbook.et/" style="color: inherit;">tapbook.et</a>
+      </div>
+      <p class="footer-contact">
+        Support:
+        <a href="mailto:tayesisay8@gmail.com">tayesisay8@gmail.com</a>
+        · Telegram <a href="https://t.me/sisaytaye">@sisaytaye</a>
+      </p>
     </footer>
   </div>
 
   <script>
     (function () {
-      var REPO = "fancy2810/tapbook-landing";
-      var FALLBACK_APK =
-        "https://github.com/fancy2810/tapbook/releases/download/v1.1%2C0/tapbook.apk";
-      var STABLE_LATEST =
-        "https://github.com/fancy2810/tapbook/releases/download/v1.1%2C0/tapbook.apk";
-      var btn = document.getElementById("download-btn");
+      var PLAY_STORE_URL = ""; // Set final Play Store URL here when available
+      var btn = document.getElementById("play-btn");
       var meta = document.getElementById("release-meta");
       var iosNote = document.getElementById("ios-note");
 
@@ -325,66 +390,21 @@
           (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       }
 
-      function setHref(url, label) {
-        if (!btn || !url) return;
-        btn.href = url;
-        btn.setAttribute("download", "TapBook.apk");
-        if (meta && label) meta.textContent = label;
+      if (PLAY_STORE_URL) {
+        btn.href = PLAY_STORE_URL;
+        btn.removeAttribute("aria-disabled");
+        btn.title = "Get TapBook on Google Play";
+        if (meta) meta.textContent = "Available on Google Play";
+      } else {
+        btn.addEventListener("click", function (e) {
+          e.preventDefault();
+        });
       }
 
       if (isIos()) {
         iosNote.classList.add("show");
-        btn.setAttribute("aria-disabled", "true");
-        btn.removeAttribute("download");
-        btn.addEventListener("click", function (e) {
-          e.preventDefault();
-          iosNote.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        });
-        meta.textContent = "Android ብቻ — በiOS ላይ መጫን አይደገፍም።";
+        if (meta) meta.textContent = "Android ብቻ — በiOS ላይ መጫን አይደገፍም።";
       }
-
-      // Prefer site-hosted manifest (same source the Android app can poll).
-      fetch("/version.json", { cache: "no-store" })
-        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-        .then(function (v) {
-          var url = v.apkUrl || v.downloadUrl || v.url;
-          if (url && /^https?:\/\//i.test(url)) {
-            var name = v.versionName ? ("v" + v.versionName) : "latest";
-            setHref(url, "Latest release: " + name);
-            return;
-          }
-          return Promise.reject();
-        })
-        .catch(function () {
-          return fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {
-            headers: { Accept: "application/vnd.github+json" }
-          })
-            .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-            .then(function (release) {
-              var assets = release.assets || [];
-              var apk = null;
-              for (var i = 0; i < assets.length; i++) {
-                var n = (assets[i].name || "").toLowerCase();
-                if (n === "tapbook.apk") { apk = assets[i]; break; }
-              }
-              if (!apk) {
-                for (var j = 0; j < assets.length; j++) {
-                  if (/\.apk$/i.test(assets[j].name || "")) { apk = assets[j]; break; }
-                }
-              }
-              if (apk && apk.browser_download_url) {
-                setHref(
-                  apk.browser_download_url,
-                  "Latest: " + (release.tag_name || apk.name)
-                );
-              } else {
-                setHref(STABLE_LATEST, "Latest release");
-              }
-            })
-            .catch(function () {
-              setHref(FALLBACK_APK, "Release download");
-            });
-        });
     })();
   </script>
 </body>
