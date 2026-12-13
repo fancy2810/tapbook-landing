@@ -10,17 +10,17 @@
     },
     {
       "source": "/download",
-      "destination": "/",
-      "permanent": false
+      "destination": "https://github.com/fancy2810/tapbook/releases/download/v2.0.0/tapbook.v2.apk",
+      "permanent": true
     },
     {
       "source": "/apk",
-      "destination": "/",
-      "permanent": false
+      "destination": "https://github.com/fancy2810/tapbook/releases/download/v2.0.0/tapbook.v2.apk",
+      "permanent": true
     },
     {
       "source": "/latest",
-      "destination": "/",
+      "destination": "https://github.com/fancy2810/tapbook/releases/tag/v2.0.0",
       "permanent": false
     },
     {
