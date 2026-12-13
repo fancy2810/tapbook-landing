@@ -16,4 +16,6 @@ val HeaderBlueBright = Color(0xFF2196F3)
 val ChipInk = Color(0xFF111827)
 val CashInGreen = Color(0xFF2E7D32)
 val CashOutRed = Color(0xFFE53935)
+/** Self-account / bank↔wallet transfer — neutral blue-gray (not income/expense). */
+val TransferBlue = Color(0xFF546E7A)
 val SponsorTint = Color(0xFFE3F2FD)

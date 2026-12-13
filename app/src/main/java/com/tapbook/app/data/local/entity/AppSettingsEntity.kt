@@ -33,7 +33,9 @@ data class AppSettingsEntity(
     val businessName: String = "",
     val businessAddress: String = "",
     val contactPhone: String = "",
-    val contactEmail: String = ""
+    val contactEmail: String = "",
+    /** [AccountType] name. Pre-v13 installs migrate as CORPORATE so existing join codes keep working. */
+    val accountType: String = AccountType.CORPORATE.name
 ) {
     companion object {
         const val ROW_ID = 1
@@ -47,6 +49,14 @@ data class AppSettingsEntity(
 
     val isStaff: Boolean get() = role == DeviceRole.STAFF
     val isOwner: Boolean get() = role == DeviceRole.OWNER
+
+    val account: AccountType get() = AccountType.from(accountType)
+
+    /** Personal Owners never mint/publish a join code or cloud workspace. */
+    val isPersonalAccount: Boolean get() = account == AccountType.PERSONAL
+
+    /** True when this Owner may hold a join code and publish to a Supabase workspace. */
+    val canShareWorkspace: Boolean get() = isOwner && !isPersonalAccount
 
     fun trackedIds(): Set<String> = TrackedChannels.decode(trackedChannelIds)
 

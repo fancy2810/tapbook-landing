@@ -111,7 +111,14 @@ object RemoteJson {
                     ?: jsonString(obj, "type")
                     ?: "in"
             ).id,
-            accountSuffix = jsonString(obj, "account_suffix").orEmpty()
+            accountSuffix = jsonString(obj, "account_suffix").orEmpty(),
+            txKind = if (
+                com.tapbook.app.sms.TransferDetector.looksLikeStored(null, name, reason)
+            ) {
+                com.tapbook.app.sms.TransactionKind.TRANSFER.id
+            } else {
+                com.tapbook.app.sms.TransactionKind.NORMAL.id
+            }
         )
     }
 

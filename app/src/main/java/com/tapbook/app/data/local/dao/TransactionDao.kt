@@ -128,6 +128,32 @@ interface TransactionDao {
     suspend fun markAllLocalNeedsSync()
 
     /** Reason/category is the only field that may change after insert. */
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE ABS(amount - :amount) < 0.001
+          AND timestamp BETWEEN :fromInclusive AND :toInclusive
+          AND source = :source
+        ORDER BY ABS(timestamp - :center) ASC
+        """
+    )
+    suspend fun listNearAmount(
+        amount: Double,
+        fromInclusive: Long,
+        toInclusive: Long,
+        center: Long,
+        source: String
+    ): List<TransactionEntity>
+
+    @Query(
+        """
+        UPDATE transactions
+        SET transferGroupId = :groupId, txKind = :txKind, transferPeer = :peer
+        WHERE id = :id
+        """
+    )
+    suspend fun updateTransferLink(id: Long, groupId: String, txKind: String, peer: String)
+
     @Query("UPDATE transactions SET reason = :reason WHERE id = :id")
     suspend fun updateReason(id: Long, reason: String?)
 

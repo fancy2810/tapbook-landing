@@ -49,9 +49,9 @@ fun TaxiScreen(
         else payments.filter { it.tripId == tripId }.sortedBy { it.timestamp }
     }
     val total = trip?.totalAmount
-        ?: livePayments.filter { it.isCashIn }.sumOf { it.amount }
+        ?: livePayments.filter { it.isRevenue }.sumOf { it.amount }
     val passengers = trip?.passengerCount
-        ?: livePayments.count { it.isCashIn }
+        ?: livePayments.count { it.isRevenue }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),

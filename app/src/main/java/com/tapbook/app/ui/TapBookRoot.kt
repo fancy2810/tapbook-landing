@@ -97,6 +97,7 @@ fun TapBookRoot(viewModel: AppViewModel) {
     val checkout by viewModel.checkout.collectAsStateWithLifecycle()
     val joinCodeInput by viewModel.joinCodeInput.collectAsStateWithLifecycle()
     val selectedRole by viewModel.selectedRole.collectAsStateWithLifecycle()
+    val selectedAccountType by viewModel.selectedAccountType.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var showExport by remember { mutableStateOf(false) }
     var showPayFirst by remember { mutableStateOf(false) }
@@ -187,17 +188,19 @@ fun TapBookRoot(viewModel: AppViewModel) {
                 is UiEvent.UpdateAvailable -> updateInfo = event.info
                 is UiEvent.TripClosed -> closedTrip = event.trip
                 is UiEvent.ShareFile -> {
-                    val uri = FileProvider.getUriForFile(
-                        context,
-                        "${context.packageName}.fileprovider",
-                        event.file
-                    )
-                    val share = Intent(Intent.ACTION_SEND).apply {
-                        type = "application/pdf"
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    context.startActivity(Intent.createChooser(share, home.copy.shareReport))
+                    runCatching {
+                        val uri = FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            event.file
+                        )
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/pdf"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(share, home.copy.shareReport))
+                    }.onFailure { snackbar.showSnackbar(it.message ?: home.copy.shareReport) }
                 }
                 is UiEvent.ShareText -> {
                     val share = Intent(Intent.ACTION_SEND).apply {
@@ -264,6 +267,8 @@ fun TapBookRoot(viewModel: AppViewModel) {
                     NotificationAccess.openSettings(context)
                 },
                 onRequestSms = requestSms,
+                accountType = selectedAccountType,
+                onAccountType = viewModel::selectAccountType,
                 modifier = Modifier.padding(padding)
             )
         }
@@ -519,12 +524,20 @@ fun TapBookRoot(viewModel: AppViewModel) {
                     salesMembers = members,
                     onRefreshSalesMembers = viewModel::refreshSalesMembers,
                     onRemoveSalesMembers = viewModel::removeSalesMembers,
+                    onFinancialReport = viewModel::exportFinancialReport,
+                    onSwitchToCorporate = viewModel::switchToCorporate,
                     modifier = Modifier.padding(padding)
                 )
             }
             Screen.PLANS -> PlansScreen(
                 copy = copy,
                 countryCode = settings.countryCode,
+                languageCode = settings.languageCode,
+                settings = settings,
+                subscriptionStatus = com.tapbook.app.ui.billing.SubscriptionStore.status(
+                    context,
+                    settings
+                ),
                 checkout = checkout,
                 proofRef = proofRef,
                 paidAmount = paidAmount,
@@ -533,6 +546,8 @@ fun TapBookRoot(viewModel: AppViewModel) {
                 creditBalance = settings.creditBalance,
                 lastOverpayment = settings.lastOverpayment,
                 refundRequested = settings.refundRequested,
+                onStartTrial = viewModel::startTrialWithPreference,
+                onSubscribe = viewModel::subscribeWithPreference,
                 onPay = viewModel::beginCheckout,
                 onProofRef = viewModel::setProofRef,
                 onPaidAmount = viewModel::setPaidAmount,
@@ -703,11 +718,22 @@ fun TapBookRoot(viewModel: AppViewModel) {
     if (showExport) {
         ExportSheet(
             copy = copy,
+            languageCode = settings.languageCode,
+            countryCode = settings.countryCode,
             taxiMode = !staff && settings.mode == AppMode.TAXI,
             reportsEnabled = staff || home.canExportReports,
-            onSelect = { kind ->
+            professionalReportsEnabled = staff || home.canExportProfessionalReports,
+            onExport = { options ->
                 showExport = false
-                viewModel.export(kind)
+                viewModel.exportWithOptions(options)
+            },
+            onFinancialReport = if (staff || home.canExportProfessionalReports) {
+                {
+                    showExport = false
+                    viewModel.exportFinancialReport()
+                }
+            } else {
+                null
             },
             onUpgrade = {
                 showExport = false

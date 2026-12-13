@@ -12,6 +12,7 @@ import com.tapbook.app.billing.Plan
 import com.tapbook.app.billing.PlanAccess
 import com.tapbook.app.billing.ProofRules
 import com.tapbook.app.billing.ReceiptVerifier
+import com.tapbook.app.data.local.entity.AccountType
 import com.tapbook.app.data.local.entity.AppMode
 import com.tapbook.app.data.local.entity.AppSettingsEntity
 import com.tapbook.app.data.local.entity.NotebookEntryEntity
@@ -24,7 +25,12 @@ import com.tapbook.app.data.local.entity.TripEntity
 import com.tapbook.app.localization.AppCountry
 import com.tapbook.app.localization.RegionDetector
 import com.tapbook.app.localization.UiCopy
-import com.tapbook.app.pdf.PdfReport
+import com.tapbook.app.pdf.FinancialReport
+import com.tapbook.app.pdf.FinancialReportLabels
+import com.tapbook.app.pdf.FinancialReportPdf
+import com.tapbook.app.pdf.FinancialSummary
+import com.tapbook.app.pdf.StatementPdfGenerator
+import com.tapbook.app.pdf.StatementReport
 import com.tapbook.app.sms.PaymentChannel
 import com.tapbook.app.sms.TrackedChannels
 import com.tapbook.app.sms.UnauthorizedSenders
@@ -34,9 +40,18 @@ import com.tapbook.app.sync.JoinCodes
 import com.tapbook.app.sync.WorkspaceMember
 import com.tapbook.app.update.AppUpdateChecker
 import com.tapbook.app.update.AppUpdateInfo
+import com.tapbook.app.ui.billing.BillingCycle
+import com.tapbook.app.ui.billing.PlanTier
+import com.tapbook.app.ui.billing.SubscriptionStore
+import com.tapbook.app.ui.export.ExportLabels
+import com.tapbook.app.ui.export.ExportMath
+import com.tapbook.app.ui.export.ExportOptions
+import com.tapbook.app.ui.export.ExportPeriodPreset
+import com.tapbook.app.ui.export.ReportFormat
 import com.tapbook.app.ui.navigation.PeriodFilter
 import com.tapbook.app.ui.navigation.ReportKind
 import com.tapbook.app.ui.navigation.Screen
+import com.tapbook.app.ui.onboarding.AccountTypeLabels
 import com.tapbook.app.util.Formatters
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -52,6 +67,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -88,6 +104,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val receiptPreview = MutableStateFlow<Uri?>(null)
     val joinCodeInput = MutableStateFlow("")
     val selectedRole = MutableStateFlow(DeviceRole.OWNER)
+    /** Owner sign-up choice; null until the user picks Personal or Corporate. */
+    val selectedAccountType = MutableStateFlow<AccountType?>(null)
     val period = MutableStateFlow(PeriodFilter.DAILY)
     val periodOrigin = MutableStateFlow(System.currentTimeMillis())
     val dateQuery = MutableStateFlow("")
@@ -176,8 +194,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             periodRows
         }
         val totalsSource = if (liveTrip) tripPayments else uniqueSearched
-        val cashIn = totalsSource.filter { it.isCashIn }.sumOf { it.amount }
-        val cashOut = totalsSource.filter { !it.isCashIn }.sumOf { it.amount }
+        val cashIn = totalsSource.filter { it.isRevenue }.sumOf { it.amount }
+        val cashOut = totalsSource.filter { it.isExpense }.sumOf { it.amount }
         val (dayStart, dayEnd) = Formatters.todayBounds()
         val (monthStart, monthEnd) = Formatters.monthBounds()
         val today = allowed.filter { it.timestamp in dayStart..dayEnd }
@@ -190,8 +208,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             settings = s,
             copy = copy,
             today = today,
-            todayTotal = today.filter { it.isCashIn }.sumOf { it.amount } -
-                today.filter { !it.isCashIn }.sumOf { it.amount },
+            todayTotal = today.filter { it.isRevenue }.sumOf { it.amount } -
+                today.filter { it.isExpense }.sumOf { it.amount },
             tripPayments = tripPayments,
             activeTrip = if (s.mode != AppMode.TAXI) null else trip,
             rows = visible,
@@ -209,6 +227,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             planUnlocked = unlocked,
             recordBlock = recordBlock,
             canExportReports = PlanAccess.canExportReports(s),
+            canExportProfessionalReports = PlanAccess.canExportProfessionalReports(s),
             dateQuery = query,
             canShiftForward = canShiftForward
         )
@@ -297,9 +316,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         selectedRole.value = role
         viewModelScope.launch {
             if (role == DeviceRole.STAFF) {
+                val prev = repo.getSettings()
                 repo.updateSettings { it.copy(deviceRole = DeviceRole.STAFF.name) }
+                // An Owner's saved joinCode is its own workspace — never auto-join that as Sales.
                 val code = JoinCodes.normalize(
-                    joinCodeInput.value.ifBlank { repo.getSettings().joinCode.orEmpty() }
+                    joinCodeInput.value.ifBlank { if (prev.isStaff) prev.joinCode.orEmpty() else "" }
                 )
                 if (JoinCodes.isValid(code)) {
                     joinCodeInput.value = code
@@ -378,6 +399,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleTrackedChannel(channelId: String, enabled: Boolean) = viewModelScope.launch {
         if (repo.getSettings().isStaff) return@launch
+        if (enabled) {
+            val current = repo.getSettings()
+            val count = current.trackedIds().size
+            if (!PlanAccess.canAddTrackedChannel(current, count) && channelId !in current.trackedIds()) {
+                val am = current.languageCode == "am"
+                events.send(
+                    UiEvent.Message(
+                        if (am) {
+                            "የግል ዕቅድ እስከ 3 ባንክ/ዋሌት ብቻ ይፈቅዳል። ለብዙ ቻናሎች ወደ ድርጅት ያሻሽሉ።"
+                        } else {
+                            "Personal plan allows up to 3 banks/wallets. Upgrade to Corporate for unlimited channels."
+                        }
+                    )
+                )
+                return@launch
+            }
+        }
         repo.updateSettings { current ->
             val ids = current.trackedIds().toMutableSet()
             if (enabled) ids.add(channelId) else ids.remove(channelId)
@@ -411,7 +449,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun attemptStaffJoin(fromOnboarding: Boolean) {
         val copy = UiCopy.forLanguage(settings.value.languageCode)
         val code = JoinCodes.normalize(joinCodeInput.value.ifBlank {
-            settings.value.joinCode.orEmpty()
+            settings.value.joinCode.orEmpty().takeIf { settings.value.isStaff }.orEmpty()
         })
         if (!JoinCodes.isValid(code)) {
             if (fromOnboarding) onboardingStep.value = 2
@@ -477,12 +515,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun leaveWorkspace() = viewModelScope.launch {
+        val before = repo.getSettings()
         // Sales → Owner: mint a fresh workspace so the prior Owner's join_code is gone.
         repo.becomeIsolatedOwner()
         selectedRole.value = DeviceRole.OWNER
         salesMembers.value = emptyList()
+        // Otherwise picking Sales again would silently re-join the workspace just left.
+        joinCodeInput.value = ""
+        if (before.isStaff) {
+            before.workspaceId?.let { app.syncManager.revokeOwnMembership(it) }
+        }
         runCatching { app.syncManager.ensureOwnerWorkspace() }
         app.syncManager.syncNow()
+    }
+
+    fun selectAccountType(type: AccountType) {
+        selectedAccountType.value = type
+    }
+
+    /** Personal → Corporate (one-way): mint a join code and bind a cloud workspace. */
+    fun switchToCorporate() = viewModelScope.launch {
+        val current = repo.getSettings()
+        if (!current.isOwner || !current.isPersonalAccount) return@launch
+        repo.updateSettings { it.copy(accountType = AccountType.CORPORATE.name) }
+        repo.becomeIsolatedOwner()
+        runCatching { app.syncManager.ensureOwnerWorkspace() }
+        app.syncManager.syncNow()
+        refreshSalesMembers()
+        events.send(UiEvent.Message(AccountTypeLabels.forLanguage(current.languageCode).switched))
     }
 
     fun refreshSalesMembers() = viewModelScope.launch {
@@ -542,7 +602,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch {
-            // Always mint a new Owner join_code — never reuse a code typed for Sales join.
+            // Persist the account type first: becomeIsolatedOwner skips the join code for Personal.
+            val accountType = selectedAccountType.value ?: AccountType.PERSONAL
+            repo.updateSettings { it.copy(accountType = accountType.name) }
+            // Corporate: always mint a new Owner join_code — never reuse a code typed for Sales join.
             repo.becomeIsolatedOwner()
             repo.updateSettings {
                 it.copy(
@@ -588,6 +651,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (!staff && step >= 5) {
             completeOnboarding()
+            return
+        }
+        if (!staff && step == 1 && selectedAccountType.value == null) {
+            viewModelScope.launch {
+                events.send(
+                    UiEvent.Message(AccountTypeLabels.forLanguage(settings.value.languageCode).required)
+                )
+            }
             return
         }
         onboardingStep.value = (step + 1).coerceAtMost(if (staff) 2 else 5)
@@ -696,6 +767,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setReceiverOnReceipt(value: String) {
         receiverOnReceipt.value = value
+    }
+
+    /** Billing screen: start or resume the 30-day free trial and remember the chosen pack. */
+    fun startTrialWithPreference(plan: Plan, cycle: BillingCycle, tier: PlanTier) =
+        viewModelScope.launch {
+            if (repo.getSettings().isStaff) return@launch
+            SubscriptionStore.savePreference(app, plan.id, cycle, tier)
+            repo.ensureTrialStart(app)
+            val copy = UiCopy.forLanguage(settings.value.languageCode)
+            val days = PlanAccess.trialDaysRemaining(repo.getSettings().trialStartedAt)
+            events.send(
+                UiEvent.Message(
+                    if (settings.value.languageCode == "am") {
+                        "የ30 ቀን ነፃ ሙከራ ተጀምሯል · $days ቀናት ይቀራሉ"
+                    } else {
+                        "30-day free trial started · $days days left"
+                    }
+                )
+            )
+            screen.value = Screen.HOME
+        }
+
+    fun subscribeWithPreference(plan: Plan, cycle: BillingCycle, tier: PlanTier) {
+        SubscriptionStore.savePreference(app, plan.id, cycle, tier)
     }
 
     fun beginCheckout(plan: Plan, channel: PaymentChannel) {
@@ -1016,95 +1111,234 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         events.send(UiEvent.ShareText(notebookReportText(), UiCopy.forLanguage(settings.value.languageCode).notebookShare))
     }
 
-    fun export(kind: ReportKind) = viewModelScope.launch {
+    fun export(kind: ReportKind) {
+        exportWithOptions(
+            ExportOptions(
+                format = com.tapbook.app.ui.export.ReportFormat.BASIC_LEDGER,
+                period = when (kind) {
+                    ReportKind.DAILY -> ExportPeriodPreset.TODAY
+                    ReportKind.WEEKLY -> ExportPeriodPreset.WEEK
+                    ReportKind.MONTHLY -> ExportPeriodPreset.MONTH
+                    ReportKind.TRIP -> ExportPeriodPreset.TODAY
+                },
+                thisTrip = kind == ReportKind.TRIP
+            )
+        )
+    }
+
+    /** Export sheet: format, privacy, period, bank filter → PDF share. */
+    fun exportWithOptions(options: ExportOptions) = viewModelScope.launch {
         if (!requirePlan()) return@launch
         val s = settings.value
         val copy = UiCopy.forLanguage(s.languageCode)
+        val exportLabels = ExportLabels.forLanguage(s.languageCode)
         if (!PlanAccess.canExportReports(s)) {
             events.send(UiEvent.UpgradeForReports)
             return@launch
         }
         val dateFmt = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
         val now = System.currentTimeMillis()
-        val (from, to, title, period) = when (kind) {
-            ReportKind.DAILY -> {
-                val (a, b) = Formatters.todayBounds(now)
-                Bounds(a, b, copy.daily, dateFmt.format(Date(now)))
-            }
-            ReportKind.WEEKLY -> {
-                val (a, b) = Formatters.weekBounds(now)
-                Bounds(a, b, copy.weekly, "${dateFmt.format(Date(a))} – ${dateFmt.format(Date(b))}")
-            }
-            ReportKind.MONTHLY -> {
-                val (a, b) = Formatters.monthBounds(now)
-                Bounds(a, b, copy.monthly, dateFmt.format(Date(now)))
-            }
-            ReportKind.TRIP -> {
-                val current = activeTrip.value
-                if (current == null) {
-                    events.send(UiEvent.Message(copy.nothingToExport))
-                    return@launch
+        val window = resolveExportWindow(options, now, dateFmt, copy, exportLabels) ?: return@launch
+        val channelFilter = options.channelId?.trim()?.takeIf { it.isNotEmpty() }
+        val bankLabel = channelFilter
+            ?.let { PaymentChannel.fromId(it).ledgerLabel }
+            ?: exportLabels.allBanks
+        if (options.format == ReportFormat.PROFESSIONAL_STATEMENT &&
+            !PlanAccess.canExportProfessionalReports(s)
+        ) {
+            events.send(UiEvent.UpgradeForReports)
+            return@launch
+        }
+        val result = runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val periodRows = if (options.thisTrip) {
+                    activeTrip.value?.let { trip ->
+                        repo.transactionsForTrip(trip.id).sortedBy { it.timestamp }
+                    }.orEmpty()
+                } else {
+                    repo.transactionsBetween(window.from, window.to)
+                }.filter { tx ->
+                    inReport(tx, s) && (channelFilter == null || tx.channelId.equals(channelFilter, true))
+                }.sortedBy { it.timestamp }
+                if (periodRows.isEmpty()) return@withContext null
+                val before = if (options.thisTrip || options.hideNetBalance) {
+                    emptyList()
+                } else {
+                    repo.transactionsBetween(0L, window.from - 1).filter { tx ->
+                        inReport(tx, s) && (channelFilter == null || tx.channelId.equals(channelFilter, true))
+                    }
                 }
-                Bounds(
-                    current.startedAt,
-                    now,
-                    copy.thisTrip,
-                    dateFmt.format(Date(current.startedAt))
+                val kpis = ExportMath.kpis(before, periodRows)
+                val currency = if (s.countryCode.equals("ET", true)) {
+                    "ETB"
+                } else {
+                    periodRows.firstOrNull()?.currency ?: s.currency
+                }
+                val documentId = "TB-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(now))}-" +
+                    UUID.randomUUID().toString().take(8).uppercase(Locale.US)
+                StatementPdfGenerator().generate(
+                    app,
+                    StatementReport(
+                        format = options.format,
+                        documentId = documentId,
+                        generatedAt = now,
+                        periodLabel = window.period,
+                        currency = currency,
+                        transactions = periodRows,
+                        kpis = kpis,
+                        hideNetBalance = options.hideNetBalance,
+                        bankFilterLabel = bankLabel,
+                        businessName = s.businessName,
+                        businessAddress = s.businessAddress,
+                        labels = exportLabels,
+                        colNumber = copy.colNumber,
+                        colNote = copy.colNote,
+                        colBank = copy.colBank,
+                        colDateTime = copy.colDateTime,
+                        colCashIn = copy.cashIn,
+                        colCashOut = copy.cashOut
+                    )
                 )
             }
         }
-        val rows = when (kind) {
-            // Active trip only — never mix prior trips into "This trip" PDF.
-            ReportKind.TRIP -> activeTrip.value?.let { trip ->
-                repo.transactionsForTrip(trip.id).sortedBy { it.timestamp }
-            }.orEmpty()
-            // Daily / Weekly / Monthly share the same timestamped ledger, so Daily rolls into Weekly.
-            else -> repo.transactionsBetween(from, to)
-        }.filter { tx ->
-            !UnauthorizedSenders.blocked(tx.senderId, tx.rawSms) &&
-                if (s.isStaff) {
-                    tx.source == TransactionEntity.SOURCE_REMOTE
-                } else {
-                    tx.source == TransactionEntity.SOURCE_LOCAL &&
-                        inCurrentBook(tx, s.mode) &&
-                        run {
-                            val suffix = tx.accountSuffix.ifBlank {
-                                com.tapbook.app.sms.AccountDigits.extract(tx.rawSms, tx.payerPhone)
-                            }
-                            s.tracksAccount(tx.channelId, suffix, tx.rawSms)
-                        }
-                }
+        result.onSuccess { file ->
+            if (file == null) {
+                events.send(UiEvent.Message(copy.nothingToExport))
+            } else {
+                events.send(UiEvent.ShareFile(file))
+            }
+        }.onFailure {
+            Log.e("TapBookReport", "Export failed: ${it.message}", it)
+            events.send(UiEvent.Message(exportLabels.failed))
         }
-        if (rows.isEmpty()) {
-            events.send(UiEvent.Message(copy.nothingToExport))
+    }
+
+    private suspend fun resolveExportWindow(
+        options: ExportOptions,
+        now: Long,
+        dateFmt: SimpleDateFormat,
+        copy: UiCopy,
+        labels: ExportLabels
+    ): Bounds? {
+        if (options.thisTrip) {
+            val current = activeTrip.value
+            if (current == null) {
+                events.send(UiEvent.Message(copy.nothingToExport))
+                return null
+            }
+            return Bounds(
+                current.startedAt,
+                now,
+                labels.thisTrip,
+                dateFmt.format(Date(current.startedAt))
+            )
+        }
+        return when (options.period) {
+            ExportPeriodPreset.TODAY -> {
+                val (a, b) = Formatters.todayBounds(now)
+                Bounds(a, b, labels.today, dateFmt.format(Date(now)))
+            }
+            ExportPeriodPreset.WEEK -> {
+                val (a, b) = Formatters.weekBounds(now)
+                Bounds(a, b, labels.thisWeek, "${dateFmt.format(Date(a))} – ${dateFmt.format(Date(b))}")
+            }
+            ExportPeriodPreset.MONTH -> {
+                val (a, b) = Formatters.monthBounds(now)
+                Bounds(a, b, labels.thisMonth, "${dateFmt.format(Date(a))} – ${dateFmt.format(Date(b))}")
+            }
+            ExportPeriodPreset.CUSTOM -> {
+                val start = options.customFrom
+                val endStart = options.customTo
+                if (start == null || endStart == null) {
+                    events.send(UiEvent.Message(labels.invalidRange))
+                    return null
+                }
+                val from = minOf(start, endStart)
+                val to = ExportMath.endOfLocalDay(maxOf(start, endStart))
+                Bounds(
+                    from,
+                    to,
+                    labels.customRange,
+                    "${dateFmt.format(Date(from))} – ${dateFmt.format(Date(to))}"
+                )
+            }
+        }
+    }
+
+    /** Same visibility rules as the ledger: Staff = remote rows; Owner = own tracked accounts in this book. */
+    private fun inReport(tx: TransactionEntity, s: AppSettingsEntity): Boolean =
+        !UnauthorizedSenders.blocked(tx.senderId, tx.rawSms) &&
+            if (s.isStaff) {
+                tx.source == TransactionEntity.SOURCE_REMOTE
+            } else {
+                tx.source == TransactionEntity.SOURCE_LOCAL &&
+                    inCurrentBook(tx, s.mode) &&
+                    run {
+                        val suffix = tx.accountSuffix.ifBlank {
+                            com.tapbook.app.sms.AccountDigits.extract(tx.rawSms, tx.payerPhone)
+                        }
+                        s.tracksAccount(tx.channelId, suffix, tx.rawSms)
+                    }
+            }
+
+    /** Settings / Report: one PDF with Daily, Weekly, Monthly and Yearly income vs expenses. */
+    fun exportFinancialReport() = viewModelScope.launch {
+        if (!requirePlan()) return@launch
+        val s = settings.value
+        if (!PlanAccess.canExportProfessionalReports(s)) {
+            events.send(UiEvent.UpgradeForReports)
             return@launch
         }
-        val chronological = rows.sortedBy { it.timestamp }
-        val currency = chronological.firstOrNull()?.currency ?: s.currency
-        val file = app.pdf.generate(
-            context = app,
-            report = PdfReport(
-                title = title,
-                periodLabel = period,
-                currency = if (s.countryCode.equals("ET", true)) "ETB" else currency,
-                transactions = chronological,
-                previousBalance = 0.0,
-                colNumber = copy.colNumber,
-                colNote = copy.colNote,
-                colBank = copy.colBank,
-                colDateTime = copy.colDateTime,
-                colCashIn = copy.cashIn,
-                colCashOut = copy.cashOut,
-                colBalance = copy.balance,
-                totalCashIn = copy.totalCashIn,
-                totalCashOut = copy.totalCashOut,
-                previousBalanceLabel = copy.previousBalance,
-                bankSummary = copy.bankSummary,
-                businessName = s.businessName,
-                businessAddress = s.businessAddress
-            )
+        val copy = UiCopy.forLanguage(s.languageCode)
+        val labels = FinancialReportLabels.forLanguage(s.languageCode)
+        val dateFmt = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+        val now = System.currentTimeMillis()
+        val day = Formatters.todayBounds(now)
+        val week = Formatters.weekBounds(now)
+        val month = Formatters.monthBounds(now)
+        val year = Formatters.yearBounds(now)
+        val windows = listOf(
+            Bounds(day.first, day.second, labels.daily, dateFmt.format(Date(now))),
+            Bounds(week.first, week.second, labels.weekly, "${dateFmt.format(Date(week.first))} – ${dateFmt.format(Date(week.second))}"),
+            Bounds(month.first, month.second, labels.monthly, "${dateFmt.format(Date(month.first))} – ${dateFmt.format(Date(month.second))}"),
+            Bounds(year.first, year.second, labels.yearly, "${dateFmt.format(Date(year.first))} – ${dateFmt.format(Date(year.second))}")
         )
-        events.send(UiEvent.ShareFile(file))
+        val earliest = windows.minOf { it.from }
+        val latest = windows.maxOf { it.to }
+        val result = runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val rows = repo.transactionsBetween(earliest, latest).filter { tx -> inReport(tx, s) }
+                val periods = windows.map { w ->
+                    FinancialSummary.period(
+                        label = w.title,
+                        range = w.period,
+                        transactions = FinancialSummary.within(rows, w.from, w.to)
+                    ) { channelId -> PaymentChannel.fromId(channelId).ledgerLabel }
+                }
+                val currency = if (s.countryCode.equals("ET", true)) "ETB" else rows.firstOrNull()?.currency ?: s.currency
+                val report = FinancialReport(
+                    businessName = s.businessName,
+                    businessAddress = s.businessAddress,
+                    accountLabel = if (s.isStaff) copy.staffRole
+                    else AccountTypeLabels.forLanguage(s.languageCode).name(s.account),
+                    currency = currency,
+                    generatedAt = now,
+                    periods = periods,
+                    labels = labels
+                )
+                if (report.isEmpty) null else FinancialReportPdf().generate(app, report)
+            }
+        }
+        result.onSuccess { file ->
+            if (file == null) {
+                events.send(UiEvent.Message(copy.nothingToExport))
+            } else {
+                events.send(UiEvent.ShareFile(file))
+            }
+        }.onFailure {
+            Log.e("TapBookReport", "Financial report failed: ${it.message}", it)
+            events.send(UiEvent.Message(labels.failed))
+        }
     }
 
     private data class Bounds(
@@ -1135,6 +1369,7 @@ data class HomeState(
     val planUnlocked: Boolean = false,
     val recordBlock: PlanAccess.RecordBlock? = null,
     val canExportReports: Boolean = false,
+    val canExportProfessionalReports: Boolean = false,
     val dateQuery: String = "",
     val canShiftForward: Boolean = true
 )

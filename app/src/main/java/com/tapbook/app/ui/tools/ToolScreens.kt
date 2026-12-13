@@ -45,8 +45,8 @@ fun AccountSummaryScreen(
             item { Text(copy.emptyLedger) }
         } else {
             groups.forEach { (channel, txs) ->
-                val inn = txs.filter { it.isCashIn }.sumOf { it.amount }
-                val out = txs.filter { !it.isCashIn }.sumOf { it.amount }
+                val inn = txs.filter { it.isRevenue }.sumOf { it.amount }
+                val out = txs.filter { it.isExpense }.sumOf { it.amount }
                 item {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(PaymentChannel.fromId(channel).displayName, fontWeight = FontWeight.SemiBold)

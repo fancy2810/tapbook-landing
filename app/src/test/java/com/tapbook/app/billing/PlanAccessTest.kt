@@ -59,7 +59,10 @@ class PlanAccessTest {
             PlanAccess.recordBlock(settings, todayCount = 1, monthCount = 180, now = now)
         )
         assertTrue(PlanAccess.canAcceptNewTransaction(settings, 0, 0, now))
-        assertFalse(PlanAccess.canExportReports(settings, now))
+        assertTrue(PlanAccess.canExportReports(settings, now))
+        assertFalse(PlanAccess.canExportProfessionalReports(settings, now))
+        assertTrue(PlanAccess.canAddTrackedChannel(settings, currentCount = 2, now = now))
+        assertFalse(PlanAccess.canAddTrackedChannel(settings, currentCount = 3, now = now))
     }
 
     @Test
@@ -72,5 +75,20 @@ class PlanAccessTest {
         )
         assertNull(PlanAccess.recordBlock(settings, todayCount = 500, monthCount = 5000, now = now))
         assertTrue(PlanAccess.canExportReports(settings, now))
+        assertTrue(PlanAccess.canExportProfessionalReports(settings, now))
+        assertTrue(PlanAccess.canAddTrackedChannel(settings, currentCount = 20, now = now))
+    }
+
+    @Test
+    fun multiMonthPackUsesBillingMonthsForExpiry() {
+        val from = Calendar.getInstance().apply {
+            set(2026, Calendar.JANUARY, 15, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val expires = PlanAccess.expiresAt(Plan.ET_CORPORATE_3M, from)
+        val cal = Calendar.getInstance().apply { timeInMillis = expires }
+        assertEquals(2026, cal.get(Calendar.YEAR))
+        assertEquals(Calendar.APRIL, cal.get(Calendar.MONTH))
+        assertEquals(15, cal.get(Calendar.DAY_OF_MONTH))
     }
 }

@@ -29,6 +29,7 @@ import com.tapbook.app.sms.PaymentChannel
 import com.tapbook.app.ui.theme.CashInGreen
 import com.tapbook.app.ui.theme.CashOutRed
 import com.tapbook.app.ui.theme.HeaderBlue
+import com.tapbook.app.ui.theme.TransferBlue
 import com.tapbook.app.util.Formatters
 
 private val ColNum = 40.dp
@@ -120,11 +121,15 @@ fun TransactionRow(
     val name = tx.counterpartyName.ifBlank { copy.unspecified }
     val bank = PaymentChannel.fromId(tx.channelId).ledgerLabel
     val customNote = com.tapbook.app.sms.NoteText.userNote(tx.reason)
-    val amountColor = if (tx.isCashIn) CashInGreen else CashOutRed
-    val signed = if (tx.isCashIn) {
-        Formatters.money(tx.amount, tx.currency)
-    } else {
-        "-${Formatters.money(tx.amount, tx.currency)}"
+    val amountColor = when {
+        tx.isTransfer -> TransferBlue
+        tx.isCashIn -> CashInGreen
+        else -> CashOutRed
+    }
+    val signed = when {
+        tx.isTransfer -> "⇆ ${Formatters.money(tx.amount, tx.currency)}"
+        tx.isCashIn -> Formatters.money(tx.amount, tx.currency)
+        else -> "-${Formatters.money(tx.amount, tx.currency)}"
     }
     Row(
         modifier = modifier
@@ -152,6 +157,7 @@ fun TransactionRow(
             modifier = Modifier.width(ColName),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
+            color = if (tx.isTransfer) TransferBlue else MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -166,6 +172,7 @@ fun TransactionRow(
         )
         Text(
             text = when {
+                tx.isTransfer && customNote.isNullOrBlank() -> tx.counterpartyName
                 !customNote.isNullOrBlank() -> customNote
                 canEditReason -> copy.tapToAddReason
                 else -> copy.unspecified
@@ -174,7 +181,11 @@ fun TransactionRow(
                 .width(ColNote)
                 .then(if (canEditReason) Modifier.clickable(onClick = onReasonClick) else Modifier),
             style = MaterialTheme.typography.bodyMedium,
-            color = if (canEditReason) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = when {
+                tx.isTransfer -> TransferBlue
+                canEditReason -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )

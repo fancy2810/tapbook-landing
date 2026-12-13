@@ -96,6 +96,7 @@ class SyncManager(
                 } else if (settings.isOwner) {
                     // Owner isolation: never keep Sales remotes; never pull other devices.
                     app.repository.purgeRemoteReplicasIfOwner()
+                    if (!settings.canShareWorkspace || !settings.onboardingComplete) return@runCatching
                     // Always publish/refresh THIS owner workspace so join_code is unique.
                     ensureOwnerWorkspace()
                     publishOwnerPayments()
@@ -121,6 +122,13 @@ class SyncManager(
         val settings = app.repository.getSettings()
         if (settings.isStaff) {
             return@withContext Result.failure(IllegalStateException("Sales/Staff cannot own a workspace"))
+        }
+        if (settings.isPersonalAccount) {
+            return@withContext Result.failure(PersonalAccountException())
+        }
+        if (!settings.onboardingComplete) {
+            // Account type is not chosen yet — never mint a join code before sign-up finishes.
+            return@withContext Result.failure(IllegalStateException("Onboarding not complete"))
         }
         if (!online()) {
             Log.w(TAG, "ensureOwnerWorkspace: ConnectivityManager offline — still attempting")
@@ -301,6 +309,7 @@ class SyncManager(
         if (!settings.isOwner) {
             return@withContext Result.failure(IllegalStateException("Only Owner can list Sales members"))
         }
+        if (settings.isPersonalAccount) return@withContext Result.success(emptyList())
         var workspaceId = settings.workspaceId
         if (!JoinCodes.isRemoteId(workspaceId)) {
             workspaceId = ensureOwnerWorkspace().getOrNull()?.id
@@ -331,6 +340,16 @@ class SyncManager(
             .onSuccess { Log.i(TAG, "Removed Sales member device=$deviceId from ws=$workspaceId") }
     }
 
+    /** Sales leaving: mark this device's member row revoked so the Owner list drops it (best effort). */
+    suspend fun revokeOwnMembership(workspaceId: String) = withContext(Dispatchers.IO) {
+        if (!configured || !JoinCodes.isRemoteId(workspaceId)) return@withContext
+        runCatching {
+            val deviceId = app.repository.ensureDeviceId()
+            client.revokeWorkspaceMember(workspaceId, deviceId)
+                .onFailure { Log.w(TAG, "revokeOwnMembership failed: ${it.message}") }
+        }
+    }
+
     /** Push a note edit from Owner or Staff without creating a duplicate payment row. */
     suspend fun pushPaymentReason(tx: com.tapbook.app.data.local.entity.TransactionEntity) =
         withContext(Dispatchers.IO) {
@@ -347,7 +366,7 @@ class SyncManager(
         withContext(Dispatchers.IO) {
             if (!configured) return@withContext
             val settings = app.repository.getSettings()
-            if (settings.isStaff) return@withContext
+            if (settings.isStaff || settings.isPersonalAccount) return@withContext
             var workspaceId = settings.workspaceId
             if (!JoinCodes.isRemoteId(workspaceId)) {
                 ensureOwnerWorkspace().getOrNull()?.id?.let { workspaceId = it }
@@ -370,7 +389,7 @@ class SyncManager(
     private suspend fun replayDeletedPaymentsRemote() {
         if (!configured) return
         val settings = app.repository.getSettings()
-        if (settings.isStaff) return
+        if (settings.isStaff || settings.isPersonalAccount) return
         var workspaceId = settings.workspaceId
         if (!JoinCodes.isRemoteId(workspaceId)) {
             workspaceId = ensureOwnerWorkspace().getOrNull()?.id
@@ -393,6 +412,7 @@ class SyncManager(
             }
             val settings = app.repository.getSettings()
             if (settings.role == DeviceRole.STAFF) return
+            if (settings.isPersonalAccount || !settings.onboardingComplete) return
             val ws = ensureOwnerWorkspace().getOrElse {
                 Log.e(TAG, "Cannot publish payments — workspace missing: ${it.message}")
                 return
@@ -557,3 +577,6 @@ class SyncManager(
         private const val TAG = "TapBookSync"
     }
 }
+
+/** Returned by [SyncManager.ensureOwnerWorkspace] for Personal accounts (no join code by design). */
+class PersonalAccountException : IllegalStateException("Personal account: join codes are disabled")

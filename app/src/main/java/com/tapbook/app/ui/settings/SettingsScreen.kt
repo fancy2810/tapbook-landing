@@ -42,9 +42,11 @@ import com.tapbook.app.data.local.entity.DeviceRole
 import com.tapbook.app.localization.AppCountry
 import com.tapbook.app.localization.AppLanguage
 import com.tapbook.app.localization.UiCopy
+import com.tapbook.app.pdf.FinancialReportLabels
 import com.tapbook.app.sync.WorkspaceMember
 import com.tapbook.app.ui.components.ChannelPicker
 import com.tapbook.app.ui.components.ModeSwitcher
+import com.tapbook.app.ui.onboarding.AccountTypeLabels
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,9 +67,14 @@ fun SettingsScreen(
     salesMembers: List<WorkspaceMember> = emptyList(),
     onRefreshSalesMembers: () -> Unit = {},
     onRemoveSalesMembers: (List<String>) -> Unit = {},
+    onFinancialReport: () -> Unit = {},
+    onSwitchToCorporate: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
+    val accountLabels = AccountTypeLabels.forLanguage(settings.languageCode)
+    val reportLabels = FinancialReportLabels.forLanguage(settings.languageCode)
+    val confirmCorporate = remember { mutableStateOf(false) }
     val selectedIds = remember { mutableStateOf(setOf<String>()) }
     val pendingRemoveIds = remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(salesMembers) {
@@ -126,6 +133,29 @@ fun SettingsScreen(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(accountLabels.settingsTitle, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        accountLabels.name(settings.account),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (settings.isPersonalAccount) {
+                        Text(
+                            accountLabels.personalNoCode,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { confirmCorporate.value = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(accountLabels.switchToCorporate)
+                        }
+                    }
+                }
+            }
+            if (settings.canShareWorkspace) item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(copy.joinCode, style = MaterialTheme.typography.titleMedium)
                     Text(settings.joinCode ?: "—", style = MaterialTheme.typography.headlineSmall)
                     OutlinedButton(
@@ -141,7 +171,7 @@ fun SettingsScreen(
                     Text(copy.ownerRoleBody, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            item {
+            if (settings.canShareWorkspace) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(copy.salesMembersTitle, style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -269,6 +299,40 @@ fun SettingsScreen(
                 }
             }
         }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(copy.report, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    reportLabels.menuBody,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(onClick = onFinancialReport, modifier = Modifier.fillMaxWidth()) {
+                    Text(reportLabels.menuLabel)
+                }
+            }
+        }
+        item {
+            SupportAndLegalSections(languageCode = settings.languageCode)
+        }
+    }
+    if (confirmCorporate.value) {
+        AlertDialog(
+            onDismissRequest = { confirmCorporate.value = false },
+            title = { Text(accountLabels.switchConfirmTitle) },
+            text = { Text(accountLabels.switchConfirmBody) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmCorporate.value = false
+                        onSwitchToCorporate()
+                    }
+                ) { Text(accountLabels.switchToCorporate) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmCorporate.value = false }) { Text(accountLabels.cancel) }
+            }
+        )
     }
     pendingRemoveIds.value?.let { ids ->
         val names = salesMembers

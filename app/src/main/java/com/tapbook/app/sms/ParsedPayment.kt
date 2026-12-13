@@ -10,5 +10,7 @@ data class ParsedPayment(
     val reference: String?,
     val senderId: String,
     val direction: TxDirection = TxDirection.CASH_IN,
-    val accountSuffix: String? = null
+    val accountSuffix: String? = null,
+    val isTransfer: Boolean = false,
+    val transferPeer: String? = null
 )

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.tapbook.app.data.local.entity.AccountType
 import com.tapbook.app.data.local.entity.AppMode
 import com.tapbook.app.data.local.entity.AppSettingsEntity
 import com.tapbook.app.data.local.entity.DeviceRole
@@ -56,10 +57,13 @@ fun OnboardingScreen(
     onJoin: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onRequestSms: () -> Unit = {},
+    accountType: AccountType? = null,
+    onAccountType: (AccountType) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val staff = role == DeviceRole.STAFF
     val lastStep = (staff && step >= 2) || step >= 5
+    val canAdvance = staff || step != 1 || accountType != null
     val focus = LocalFocusManager.current
     Column(
         modifier = modifier
@@ -100,6 +104,13 @@ fun OnboardingScreen(
                         Text(copy.staffRole)
                     }
                     Text(if (staff) copy.staffRoleBody else copy.ownerRoleBody)
+                    if (!staff) {
+                        AccountTypePicker(
+                            labels = AccountTypeLabels.forLanguage(settings.languageCode),
+                            selected = accountType,
+                            onSelect = onAccountType
+                        )
+                    }
                 }
                 2 -> {
                     if (staff) {
@@ -193,6 +204,7 @@ fun OnboardingScreen(
                 focus.clearFocus()
                 if (lastStep) onFinish() else onNext()
             },
+            enabled = canAdvance,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)

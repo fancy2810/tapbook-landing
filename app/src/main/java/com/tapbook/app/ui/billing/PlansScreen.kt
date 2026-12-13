@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +53,9 @@ import kotlinx.coroutines.delay
 fun PlansScreen(
     copy: UiCopy,
     countryCode: String,
+    languageCode: String,
+    settings: com.tapbook.app.data.local.entity.AppSettingsEntity,
+    subscriptionStatus: SubscriptionStore.Status,
     checkout: CheckoutIntent?,
     proofRef: String,
     paidAmount: String,
@@ -62,6 +64,8 @@ fun PlansScreen(
     creditBalance: Double,
     lastOverpayment: Double,
     refundRequested: Boolean,
+    onStartTrial: (Plan, BillingCycle, PlanTier) -> Unit,
+    onSubscribe: (Plan, BillingCycle, PlanTier) -> Unit,
     onPay: (Plan, PaymentChannel) -> Unit,
     onProofRef: (String) -> Unit,
     onPaidAmount: (String) -> Unit,
@@ -74,7 +78,6 @@ fun PlansScreen(
     modifier: Modifier = Modifier
 ) {
     val ethiopia = AppCountry.fromCode(countryCode).isEthiopia
-    val plans = Plan.forCountry(ethiopia)
     val channels = PaymentReceiverConfig.planPaymentChannels()
     val selectedChannel = remember(ethiopia) { mutableStateOf(channels.first()) }
     val channelMenu = remember { mutableStateOf(false) }
@@ -91,6 +94,19 @@ fun PlansScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        item {
+            BillingPlansSection(
+                copy = copy,
+                languageCode = languageCode,
+                settings = settings,
+                status = subscriptionStatus,
+                onStartTrial = onStartTrial,
+                onSubscribe = { plan, cycle, tier ->
+                    onSubscribe(plan, cycle, tier)
+                    onPay(plan, selectedChannel.value)
+                }
             )
         }
         item {
@@ -168,13 +184,6 @@ fun PlansScreen(
                     }
                 }
             }
-        }
-        items(plans, key = { it.id }) { plan ->
-            PlanCard(
-                copy = copy,
-                plan = plan,
-                onPay = { onPay(plan, selectedChannel.value) }
-            )
         }
     }
 

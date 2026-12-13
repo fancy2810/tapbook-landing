@@ -156,17 +156,26 @@ object SmsParser {
                 AccountDigits.extract(original) ?: AccountDigits.extract(text)
         }
 
+        val transfer = TransferDetector.detect(original, channel, direction)
+        val displayName = if (transfer.isTransfer) {
+            TransferDetector.displayLabel(transfer.peerLabel)
+        } else {
+            CounterpartyNames.sanitize(counterparty)
+        }
+
         return ParsedPayment(
             amount = amount,
             currency = normalizeCurrency(currency),
-            payerName = CounterpartyNames.sanitize(counterparty),
+            payerName = displayName,
             payerPhone = phone?.takeIf { it.isNotBlank() },
             channel = channel,
             reason = NoteText.clean(reason, counterparty),
             reference = reference,
             senderId = sender.ifBlank { channel.displayName },
             direction = direction,
-            accountSuffix = accountSuffix
+            accountSuffix = accountSuffix,
+            isTransfer = transfer.isTransfer,
+            transferPeer = transfer.peerLabel
         )
     }
 

@@ -118,35 +118,95 @@ class TapBookRepository(db: TapBookDatabase) {
         }
         val active = if (settings.mode == AppMode.TAXI) trips.getActive() else null
         val note = com.tapbook.app.sms.NoteText.clean(resolved.reason, name) ?: ref
+        val transferPeer = resolved.transferPeer.orEmpty()
+        val isTransfer = resolved.isTransfer
+        val displayName = if (isTransfer) {
+            com.tapbook.app.sms.TransferDetector.displayLabel(resolved.transferPeer)
+        } else {
+            name
+        }
         val entity = TransactionEntity(
             timestamp = receivedAt,
             amount = resolved.amount,
             currency = ledgerCurrency(resolved.currency, settings),
-            payerName = name,
+            payerName = displayName,
             payerPhone = com.tapbook.app.sms.CounterpartyNames.sanitize(resolved.payerPhone),
             senderId = resolved.senderId,
             channelId = resolved.channel.id,
             reason = note,
             reference = ref,
-            tripId = active?.id,
+            tripId = if (isTransfer) null else active?.id,
             mode = settings.appMode,
             rawSms = cleaned,
             smsHash = hash,
             source = TransactionEntity.SOURCE_LOCAL,
             direction = resolved.direction.id,
-            accountSuffix = resolved.accountSuffix.orEmpty()
+            accountSuffix = resolved.accountSuffix.orEmpty(),
+            txKind = if (isTransfer) {
+                com.tapbook.app.sms.TransactionKind.TRANSFER.id
+            } else {
+                com.tapbook.app.sms.TransactionKind.NORMAL.id
+            },
+            transferPeer = transferPeer
         )
         val inserted = transactions.insert(entity)
-        if (inserted > 0 && active != null && resolved.direction.isIn) {
-            trips.update(
-                active.copy(
-                    passengerCount = active.passengerCount + 1,
-                    totalAmount = active.totalAmount + resolved.amount,
-                    currency = entity.currency
+        if (inserted > 0) {
+            if (isTransfer) {
+                val saved = transactions.getByHash(hash) ?: entity.copy(id = inserted)
+                linkTransferPair(saved, receivedAt)
+            } else if (active != null && resolved.direction.isIn) {
+                trips.update(
+                    active.copy(
+                        passengerCount = active.passengerCount + 1,
+                        totalAmount = active.totalAmount + resolved.amount,
+                        currency = entity.currency
+                    )
                 )
-            )
+            }
         }
         return inserted
+    }
+
+    /**
+     * Pair opposite-direction transfer legs (same amount, different channel, ±10 min)
+     * under one [transferGroupId] so statements treat them as one movement.
+     */
+    private suspend fun linkTransferPair(fresh: TransactionEntity, at: Long) {
+        val window = 10L * 60 * 1000
+        val candidates = transactions.listNearAmount(
+            amount = fresh.amount,
+            fromInclusive = at - window,
+            toInclusive = at + window,
+            center = at,
+            source = TransactionEntity.SOURCE_LOCAL
+        )
+        val peer = candidates.firstOrNull { other ->
+            other.id != fresh.id &&
+                other.channelId != fresh.channelId &&
+                other.isCashIn != fresh.isCashIn &&
+                (other.isTransfer || other.direction != fresh.direction)
+        } ?: return
+        val groupId = peer.transferGroupId
+            ?: fresh.transferGroupId
+            ?: java.util.UUID.randomUUID().toString()
+        val peerLabelForFresh = fresh.transferPeer.ifBlank {
+            com.tapbook.app.sms.PaymentChannel.fromId(peer.channelId).ledgerLabel
+        }
+        val peerLabelForOther = peer.transferPeer.ifBlank {
+            com.tapbook.app.sms.PaymentChannel.fromId(fresh.channelId).ledgerLabel
+        }
+        transactions.updateTransferLink(
+            fresh.id,
+            groupId,
+            com.tapbook.app.sms.TransactionKind.TRANSFER.id,
+            peerLabelForFresh
+        )
+        transactions.updateTransferLink(
+            peer.id,
+            groupId,
+            com.tapbook.app.sms.TransactionKind.TRANSFER.id,
+            peerLabelForOther
+        )
     }
 
     /**
@@ -325,10 +385,11 @@ class TapBookRepository(db: TapBookDatabase) {
      * Owner isolation: drop any Sales/Staff remote replicas and mint a brand-new
      * join_code / workspace binding so this device cannot keep publishing into
      * (or displaying) another Owner's workspace after a role switch.
+     * Personal accounts get no join code at all (null).
      */
-    suspend fun becomeIsolatedOwner(): String {
+    suspend fun becomeIsolatedOwner(): String? {
         clearRemoteReplicas()
-        val code = com.tapbook.app.sync.JoinCodes.next()
+        val code = if (getSettings().isPersonalAccount) null else com.tapbook.app.sync.JoinCodes.next()
         updateSettings {
             it.copy(
                 deviceRole = DeviceRole.OWNER.name,

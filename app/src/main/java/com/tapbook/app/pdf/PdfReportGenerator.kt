@@ -162,8 +162,8 @@ class PdfReportGenerator {
         drawTableHeader()
 
         var running = 0.0
-        val cashInTotal = report.transactions.filter { it.isCashIn }.sumOf { it.amount }
-        val cashOutTotal = report.transactions.filter { !it.isCashIn }.sumOf { it.amount }
+        val cashInTotal = report.transactions.filter { it.isRevenue }.sumOf { it.amount }
+        val cashOutTotal = report.transactions.filter { it.isExpense }.sumOf { it.amount }
         val byBank = report.transactions
             .groupBy { PaymentChannel.fromId(it.channelId).ledgerLabel }
             .toSortedMap()
@@ -189,14 +189,30 @@ class PdfReportGenerator {
                 drawCellText(dateFmt.format(Date(tx.timestamp)), 1, base, mutedPaint)
                 drawCellText(bank, 2, base, bodyPaint)
                 drawCellText(
-                    com.tapbook.app.sms.NoteText.display(tx.reason, tx.payerName, tx.reference)
-                        .ifBlank { "—" },
+                    if (tx.isTransfer) {
+                        tx.counterpartyName
+                    } else {
+                        com.tapbook.app.sms.NoteText.display(tx.reason, tx.payerName, tx.reference)
+                            .ifBlank { "—" }
+                    },
                     3,
                     base,
                     bodyPaint
                 )
-                drawCellText(if (tx.isCashIn) money.format(tx.amount) else "—", 4, base, bodyPaint, rightAlign = true)
-                drawCellText(if (!tx.isCashIn) money.format(tx.amount) else "—", 5, base, bodyPaint, rightAlign = true)
+                drawCellText(
+                    if (tx.isRevenue) money.format(tx.amount) else if (tx.isTransfer && tx.isCashIn) money.format(tx.amount) else "—",
+                    4,
+                    base,
+                    bodyPaint,
+                    rightAlign = true
+                )
+                drawCellText(
+                    if (tx.isExpense) money.format(tx.amount) else if (tx.isTransfer && !tx.isCashIn) money.format(tx.amount) else "—",
+                    5,
+                    base,
+                    bodyPaint,
+                    rightAlign = true
+                )
                 drawCellText(money.format(running), 6, base, headingPaint, rightAlign = true)
                 y += rowH
             }
